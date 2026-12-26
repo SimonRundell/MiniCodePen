@@ -298,7 +298,7 @@ export default function App() {
               key={previewKey}
               className="preview-iframe"
               srcDoc={srcdoc}
-              sandbox="allow-scripts"
+              sandbox="allow-scripts allow-modals"
               title="Live preview"
             />
           </div>
