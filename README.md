@@ -178,7 +178,7 @@ Full licence text: [https://creativecommons.org/licenses/by-nc-sa/4.0/](https://
 ## Author
 
 **Simon Rundell**  
-Faculty of Computing and Digital Technologies (CDT) 
+Faculty of Cybersecurity and Digital Technologies (CDT) 
 Exeter College, Hele Road, Exeter EX4 4JS  
 Tel: 01392 400500  
 Email: [simonrundell@exe-coll.ac.uk](mailto:simonrundell@exe-coll.ac.uk)
