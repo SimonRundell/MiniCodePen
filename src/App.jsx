@@ -20,8 +20,7 @@
  * JavaScript only runs when the student clicks "▶ Run JS" to avoid
  * executing potentially infinite loops mid-keystroke.
  *
- * Each editor has independent 20-step undo history (debounced snapshot
- * every 800 ms of inactivity).
+ * Each editor is a Monaco instance with its own native undo/redo history.
  *
  * @license CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
  */
@@ -29,7 +28,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import EditorPanel from './components/EditorPanel';
 import CMFloatAd   from './components/CMFloatAd';
-import { useEditorHistory } from './hooks/useEditorHistory';
 import exeterLogo from '/exeter-college-black-text.svg';
 import appLogo    from '/favicon.png';
 import './App.css';
@@ -88,10 +86,10 @@ function buildSrcdoc(html, css, js) {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function App() {
-  // Per-editor state with undo history
-  const html = useEditorHistory(INITIAL_HTML);
-  const css  = useEditorHistory(INITIAL_CSS);
-  const js   = useEditorHistory(INITIAL_JS);
+  // Per-editor state (undo history is handled natively by Monaco)
+  const [htmlValue, setHtmlValue] = useState(INITIAL_HTML);
+  const [cssValue,  setCssValue]  = useState(INITIAL_CSS);
+  const [jsValue,   setJsValue]   = useState(INITIAL_JS);
 
   // JS that is currently executing in the preview.
   // Only updated when the student clicks Run so JS doesn't run mid-keystroke.
@@ -106,10 +104,10 @@ export default function App() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      setSrcdoc(buildSrcdoc(html.value, css.value, runJs));
+      setSrcdoc(buildSrcdoc(htmlValue, cssValue, runJs));
     }, 300);
     return () => clearTimeout(t);
-  }, [html.value, css.value, runJs]);
+  }, [htmlValue, cssValue, runJs]);
 
   // ── Panel sizing ─────────────────────────────────────────────────────────
   // leftWidth: percentage of total workspace width occupied by the editor column
@@ -126,9 +124,9 @@ export default function App() {
 
   // ── Run handler ──────────────────────────────────────────────────────────
   const handleRun = useCallback(() => {
-    setRunJs(js.value);
+    setRunJs(jsValue);
     setPreviewKey((k) => k + 1);
-  }, [js.value]);
+  }, [jsValue]);
 
   // ── Vertical drag (editor column ↔ preview) ──────────────────────────────
   const startVDrag = useCallback((e) => {
@@ -250,10 +248,8 @@ export default function App() {
           <div className="editor-wrapper" style={{ flex: editorFlexes[0] }}>
             <EditorPanel
               label="HTML"
-              value={html.value}
-              onChange={html.onChange}
-              onUndo={html.undo}
-              canUndo={html.canUndo}
+              value={htmlValue}
+              onChange={setHtmlValue}
             />
           </div>
 
@@ -266,10 +262,8 @@ export default function App() {
           <div className="editor-wrapper" style={{ flex: editorFlexes[1] }}>
             <EditorPanel
               label="CSS"
-              value={css.value}
-              onChange={css.onChange}
-              onUndo={css.undo}
-              canUndo={css.canUndo}
+              value={cssValue}
+              onChange={setCssValue}
             />
           </div>
 
@@ -282,10 +276,8 @@ export default function App() {
           <div className="editor-wrapper" style={{ flex: editorFlexes[2] }}>
             <EditorPanel
               label="JS"
-              value={js.value}
-              onChange={js.onChange}
-              onUndo={js.undo}
-              canUndo={js.canUndo}
+              value={jsValue}
+              onChange={setJsValue}
             />
           </div>
         </div>

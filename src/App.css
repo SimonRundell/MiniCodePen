@@ -220,23 +220,10 @@ button {
   color: #ffffff;
 }
 
-.editor-textarea {
+.editor-monaco-wrap {
   flex: 1;
-  resize: none;
-  padding: 0.65rem 0.75rem;
-  background: #1e293b;
-  color: #e2e8f0;
-  border: none;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 0.78rem;
-  line-height: 1.65;
-  outline: none;
-  tab-size: 2;
-  overflow: auto;
-}
-
-.editor-textarea::selection {
-  background: rgba(0, 162, 211, 0.35);
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* ── Drag dividers ─────────────────────────────────────────────────────────── */

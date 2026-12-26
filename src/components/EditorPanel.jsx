@@ -1,31 +1,36 @@
 /**
  * EditorPanel
  *
- * A single resizable code editor pane.  Consists of a coloured header bar
- * with the language label, an Undo button and a Copy button, followed by a
- * full-height monospace textarea.
+ * A single resizable Monaco code editor pane.  Consists of a coloured header
+ * bar with the language label, an Undo button and a Copy button, followed by
+ * a full-height Monaco editor instance with syntax highlighting and
+ * IntelliSense for the panel's language.
  *
- * Ctrl+Z / Cmd+Z inside the textarea triggers the custom undo callback so
- * history is preserved across tab switches.  Tab key inserts two spaces
- * rather than moving focus.
+ * Undo/redo is delegated entirely to Monaco's own model history (Ctrl+Z
+ * inside the editor already works natively); the header Undo button
+ * triggers the same 'undo' command on the underlying editor instance.
  *
  * @param {Object}   props
  * @param {string}   props.label    - Editor label shown in the header ("HTML" | "CSS" | "JS").
  * @param {string}   props.value    - Current editor content (controlled).
  * @param {Function} props.onChange - Called with the new string on every keystroke.
- * @param {Function} props.onUndo   - Called to walk back one history snapshot.
- * @param {boolean}  props.canUndo  - Whether the undo button should be enabled.
  *
  * @license CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
+import Editor from '@monaco-editor/react';
 
 /** Accent colours per language – used for the left border stripe. */
 const ACCENT = { HTML: '#e5534b', CSS: '#3b82f6', JS: '#f59e0b' };
 
-export default function EditorPanel({ label, value, onChange, onUndo, canUndo }) {
+/** Monaco language id per panel label. */
+const MONACO_LANGUAGE = { HTML: 'html', CSS: 'css', JS: 'javascript' };
+
+export default function EditorPanel({ label, value, onChange }) {
   const [copied, setCopied] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const editorRef = useRef(null);
 
   /** Copy current editor content to clipboard and flash the button. */
   const handleCopy = useCallback(() => {
@@ -34,30 +39,25 @@ export default function EditorPanel({ label, value, onChange, onUndo, canUndo })
     setTimeout(() => setCopied(false), 2000);
   }, [value]);
 
-  /**
-   * Intercept Ctrl+Z for custom undo and Tab for indent-with-spaces.
-   * @param {React.KeyboardEvent} e
-   */
-  const handleKeyDown = useCallback(
-    (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        onUndo();
-        return;
-      }
+  /** Trigger Monaco's native undo on the underlying editor instance. */
+  const handleUndo = useCallback(() => {
+    editorRef.current?.trigger('toolbar', 'undo', null);
+  }, []);
 
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const { selectionStart: start, selectionEnd: end } = e.target;
-        const next = value.substring(0, start) + '  ' + value.substring(end);
-        onChange(next);
-        requestAnimationFrame(() => {
-          e.target.selectionStart = e.target.selectionEnd = start + 2;
-        });
-      }
-    },
-    [onUndo, onChange, value],
-  );
+  /**
+   * Stores the editor instance and keeps the Undo button's enabled state in
+   * sync with Monaco's own undo stack by polling its model version id.
+   * @param {import('monaco-editor').editor.IStandaloneCodeEditor} editor
+   */
+  const handleMount = useCallback((editor) => {
+    editorRef.current = editor;
+    const model = editor.getModel();
+    const initialVersion = model.getAlternativeVersionId();
+
+    model.onDidChangeContent(() => {
+      setCanUndo(model.getAlternativeVersionId() !== initialVersion);
+    });
+  }, []);
 
   const accent = ACCENT[label] ?? '#64748b';
 
@@ -70,7 +70,7 @@ export default function EditorPanel({ label, value, onChange, onUndo, canUndo })
         <div className="editor-panel-actions">
           <button
             className={`ep-btn${canUndo ? '' : ' ep-btn--disabled'}`}
-            onClick={onUndo}
+            onClick={handleUndo}
             disabled={!canUndo}
             title="Undo (Ctrl+Z)"
             aria-label={`Undo last ${label} change`}
@@ -88,17 +88,28 @@ export default function EditorPanel({ label, value, onChange, onUndo, canUndo })
         </div>
       </div>
 
-      <textarea
-        className="editor-textarea"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-        spellCheck={false}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        aria-label={`${label} code editor`}
-      />
+      <div className="editor-monaco-wrap">
+        <Editor
+          language={MONACO_LANGUAGE[label]}
+          value={value}
+          onChange={(newValue) => onChange(newValue ?? '')}
+          onMount={handleMount}
+          theme="vs-dark"
+          options={{
+            fontFamily: "'Courier New', Courier, monospace",
+            fontSize: 13,
+            lineHeight: 1.65,
+            minimap: { enabled: false },
+            tabSize: 2,
+            insertSpaces: true,
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            wordWrap: 'off',
+            quickSuggestions: true,
+            suggestOnTriggerCharacters: true,
+          }}
+        />
+      </div>
     </div>
   );
 }
